@@ -738,6 +738,8 @@ const ID_TYPES=[{k:"passport",label:"여권",p:30000},{k:"jumin",label:"주민�
 const idqSum=b=>ID_TYPES.filter(t=>!t.add&&(b.idq||{})[t.k]).map(t=>t.label+(+b.idq[t.k]>1?b.idq[t.k]:"")).join(", ");
 const PRICE_META=[{k:"f4x6",label:"4x6",p:0,frame:1},{k:"f5x7",label:"5x7",p:30000,frame:1},{k:"f8x10",label:"8x10",p:50000,frame:1},{k:"f11al",label:"11x14",p:500000,big:1,frame:1},{k:"f20al",label:"16x20",p:800000,big:1,frame:1},{k:"f2024",label:"20x24",p:0,frame:1},{k:"f2030",label:"20x30",p:0,frame:1},{k:"fslim3",label:"슬림3구",p:0,frame:1},{k:"f20slim",label:"16x20 슬림(20R)",p:800000,big:1,frame:1},{k:"f2024s",label:"20x24 슬림",p:0,frame:1},{k:"f2030s",label:"20x30 슬림",p:0,frame:1},{k:"feco11",label:"11x14 에코",p:0,frame:1},{k:"feco2030",label:"20x30 에코",p:0,frame:1},{k:"fjang",label:"11x14 고급장수",p:0,frame:1},{k:"canvas",label:"캔버스",p:1200000,big:1,frame:1},{k:"album",label:"8×11 앨범",p:3000000},{k:"origadd",label:"원본 추가",p:0},{k:"dol",label:"백일·돌 촬영",p:100000,noship:1,growthOnly:1},{k:"idadd",label:"증명 추가",p:30000}];
 const exAmt=(b,m,q)=>{const o=(b.ex||{})["$"+m.k];if(o!=null&&o!=="")return +o||0;let a=m.p*q;if(m.big)a=Math.round(a/2);return a};const exCu=(b,m)=>{const o=(b.ex||{})["$"+m.k];return o!=null&&o!==""};const exList=b=>Array.isArray((b.ex||{})._list)?b.ex._list:[];
+/* 금액 내역 이름: 액자·앨범만 "개", 증명 추가는 "인", 나머지는 숫자만 (2026-11-29) */
+const exLab=(m,q)=>m.k==="idadd"?`증명 추가 ${q}인`:(m.frame||m.k==="album")?`${m.label} ${q}개`:(q>1?`${m.label} ${q}`:m.label);
 function guessKey(b){const t=[b.product,b.cal].join(" ");
   if(b.growth||/가성|가족성장/.test(t))return"growth";if(/원본형/.test(t))return"bigfam_orig";if(/대가족/.test(t))return"bigfam";
   if(/스토리/.test(t))return"story";if(/장수|복원/.test(t))return"jangsu";if(/우정/.test(t))return"friend";
@@ -768,12 +770,12 @@ function calcRows(b){
     if(b.pet){shoot+=p.petAdd;rows.push(["반려동물 추가",p.petAdd])}}
   else{shoot=p.base;if(p.base)rows.push([p.name,p.base])}
   if(b.pkey==="story"&&shoot>800000){rows.push(["80만원 상한 적용 (촬영+원본)",800000-shoot]);shoot=800000}
-  PRICE_META.forEach(m=>{const q=(b.ex||{})[m.k]||0;if(!q)return;const a=exAmt(b,m,q),cu=exCu(b,m);if(!a&&!m.p)return;rows.push([`${m.label} ${q}개${m.big&&!cu?" (50% 할인)":""}`,a])});exList(b).forEach(x=>rows.push([`${x.label} 1개`,+x.amt||0]));
-  return rows.map(([label,amt])=>({label,amt}));
+  PRICE_META.forEach(m=>{const q=(b.ex||{})[m.k]||0;if(!q)return;const a=exAmt(b,m,q),cu=exCu(b,m);if(!a&&!m.p)return;rows.push([exLab(m,q)+(m.big&&!cu?" (50% 할인)":""),a,1])});exList(b).forEach(x=>rows.push([x.label,+x.amt||0,1]));
+  return rows.map(([label,amt,ex])=>ex?{label,amt,ex:1}:{label,amt});
 }
 function priceRows(b){
   if(Array.isArray(b.priceItems))return b.priceItems;
-  if(b.rn&&!(+b.priceOverride)){const ex=(calcRows(b)||[]).filter(r=>/\d+개( \(50% 할인\))?$/.test(r.label));return [{label:"리뷰노트 체험 (촬영 무료)",amt:0},...ex]}
+  if(b.rn&&!(+b.priceOverride)){const ex=(calcRows(b)||[]).filter(r=>r.ex);return [{label:"리뷰노트 체험 (촬영 무료)",amt:0},...ex]}
   const c=calcRows(b);
   if(c&&b.priceOverride){return [{label:c[0].label,amt:+b.priceOverride}]}
   if(c)return c;
@@ -799,7 +801,10 @@ function shipRows(b){
   }
   if((hasOrig(b)||b.rn)&&!has("원본"))v.push({id:"v-orig",kind:"원본",size:"",virtual:1});
   if(b.review&&!has("리뷰포켓"))v.push({id:"v-pocket",kind:"리뷰포켓",size:"",virtual:1});
-  PRICE_META.forEach(m=>{if(m.noship)return;const q=(b.ex||{})[m.k]||0;const kind=m.frame?"액자":m.k==="origadd"?"원본 추가":m.label;if(q&&!items.some(i=>i.exk===m.k||(!m.frame&&i.kind===kind)))v.push({id:"v-ex-"+m.k,kind,size:m.frame?m.label+(q>1?` ×${q}`:""):(q>1?`×${q}`:""),exk:m.k,virtual:1})});exList(b).forEach(x=>{if(!x.size)return;const ek="L"+x.id;if(!items.some(i=>i.exk===ek))v.push({id:"v-ex-"+ek,kind:"액자",size:x.size,exk:ek,virtual:1})});
+  PRICE_META.forEach(m=>{if(m.noship)return;const q=(b.ex||{})[m.k]||0;const kind=m.frame?"액자":m.k==="origadd"?"원본 추가":m.label;if(!q||items.some(i=>i.exk===m.k||(!m.frame&&i.kind===kind)))return;
+    /* 같은 크기 액자가 이미 있으면 줄을 늘리지 않고 그 줄에 ×개수 (2026-11-29) */
+    if(m.frame){const same=[...items,...v].find(r=>r.kind==="액자"&&!r.exk&&r.size===m.label);if(same){same.cnt=(same.cnt||1)+q;return}}
+    v.push({id:"v-ex-"+m.k,kind,size:m.frame?m.label+(q>1?` ×${q}`:""):m.k==="idadd"?`${q}인`:(q>1?`×${q}`:""),exk:m.k,virtual:1})});exList(b).forEach(x=>{if(!x.size)return;const ek="L"+x.id;if(!items.some(i=>i.exk===ek))v.push({id:"v-ex-"+ek,kind:"액자",size:x.size,exk:ek,virtual:1})});
   return [...items,...v];
 }
 function hasOrig(b){if(b.noOrig&&!(b.items||[]).some(i=>i.kind==="원본"))return false;if(b.needOrig||(b.items||[]).some(i=>i.kind==="원본"))return true;const p=P(b);return !!(p&&p.orig)}
@@ -1281,7 +1286,7 @@ function priceHTML(b){
     <div class="mc mr"><label>잔금</label><b class="tn ${tot&&bal>0?"due":bal<=0&&tot?"okt":""}">${money(Math.max(0,bal))}원</b></div>
   </div>${plHTML(b)}${calcBar(b)}${b.booked_pkey&&k&&b.booked_pkey!==k?`<div class="incl" style="margin-top:6px">${esc((PRODUCTS[b.booked_pkey]||{}).name||"")} → ${esc(PRODUCTS[k].name)}</div>`:""}`;
 }
-function exLine(b){const ex=[];PRICE_META.forEach(m=>{const q=(b.ex||{})[m.k]||0;if(!q)return;const a=exAmt(b,m,q);if(!a&&!m.p)return;ex.push([m.label+(q>1?" "+q+"개":""),a])});exList(b).forEach(x=>ex.push([x.label,+x.amt||0]));if(!ex.length)return"";const exs=ex.reduce((s,x)=>s+x[1],0),base=totalOf(b)-exs;return `<div class="incl" style="margin-top:4px">${money(base)} + ${ex.map(x=>esc(x[0])+" "+money(x[1])).join(" + ")}</div>`}
+function exLine(b){const ex=[];PRICE_META.forEach(m=>{const q=(b.ex||{})[m.k]||0;if(!q)return;const a=exAmt(b,m,q);if(!a&&!m.p)return;ex.push([m.k==="idadd"?`증명 추가 ${q}인`:m.label+(q>1?(m.frame||m.k==="album"?" "+q+"개":" "+q):""),a])});exList(b).forEach(x=>ex.push([x.label,+x.amt||0]));if(!ex.length)return"";const exs=ex.reduce((s,x)=>s+x[1],0),base=totalOf(b)-exs;return `<div class="incl" style="margin-top:4px">${money(base)} + ${ex.map(x=>esc(x[0])+" "+money(x[1])).join(" + ")}</div>`}
 function plRows(b){return Array.isArray(b.priceItems)?b.priceItems:priceRows(b)}
 function plHTML(b){const p=P(b);if(p&&p.idlike)return"";const id=esc(b.id),L=plRows(b);return `<div class="pl" style="margin-top:8px">${L.map((r,i)=>`<div style="display:grid;grid-template-columns:48px minmax(0,1fr) 110px 30px;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid rgba(0,0,0,.06)"><span style="color:var(--muted);font-size:12px">${r.d?md(r.d):""}</span><input class="inp" data-f="pl-lbl" data-id="${id}" data-i="${i}" value="${esc(r.label||"")}" aria-label="내역 메모"><input class="inp num" inputmode="numeric" data-f="pl-amt" data-id="${id}" data-i="${i}" value="${money(+r.amt||0)}" aria-label="금액"><button class="xb" data-a="pl-del" data-id="${id}" data-i="${i}" aria-label="항목 지우기">×</button></div>`).join("")}<div style="display:grid;grid-template-columns:48px minmax(0,1fr) 110px auto;gap:6px;align-items:center;padding:6px 0 0"><span style="color:var(--muted);font-size:12px">${md(TODAY)}</span><input class="inp" id="pln-${id}" aria-label="내역 메모"><input class="inp num" inputmode="numeric" id="pla-${id}" aria-label="금액"><button class="mini pri" data-a="pl-add" data-id="${id}">+ 추가</button></div></div>`}
 function calcBar(b){
@@ -1315,7 +1320,7 @@ const SHIPOPEN=new Set();
 function shipHTML(b){
   const p=P(b);if(p&&p.idlike)return"";
   const s=b.steps||{},rows=shipRows(b);
-  const tr=r=>{const st=r.shipped?"shp":r.ready?"rdy":"";return `<tr class="${st}${r.virtual?" vir":""}"><td><b>${esc(r.kind)}</b>${r.kind==="액자"?` <select class="inp ms" style="width:auto;display:inline-block" data-f="ship-size" data-id="${esc(b.id)}" data-r="${esc(r.id)}" aria-label="액자 크기">${(SIZES.includes(r.size)?SIZES:[r.size||"",...SIZES]).map(z=>`<option${z===r.size?" selected":""}>${z}</option>`).join("")}</select>`:r.size?` <span style="color:var(--muted)">${esc(r.size)}</span>`:""}</td>
+  const tr=r=>{const st=r.shipped?"shp":r.ready?"rdy":"";return `<tr class="${st}${r.virtual?" vir":""}"><td><b>${esc(r.kind)}</b>${r.kind==="액자"?` <select class="inp ms" style="width:auto;display:inline-block" data-f="ship-size" data-id="${esc(b.id)}" data-r="${esc(r.id)}" aria-label="액자 크기">${(SIZES.includes(r.size)?SIZES:[r.size||"",...SIZES]).map(z=>`<option${z===r.size?" selected":""}>${z}</option>`).join("")}</select>${r.cnt>1?` <b>×${r.cnt}</b>`:""}`:r.size?` <span style="color:var(--muted)">${esc(r.size)}</span>`:""}</td>
     <td><input class="inp" style="width:100%" data-f="ship-photo" data-id="${esc(b.id)}" data-r="${esc(r.id)}" value="${esc(r.photo||"")}" placeholder="" aria-label="${esc(r.kind)} 사진 번호"></td>
     ${r.kind==="보정본"?`<td class="c"><span class="ckd">—</span></td><td class="c"><button class="ck${r.shipped?" s":""}" data-a="ship" data-id="${esc(b.id)}" data-r="${esc(r.id)}" data-v="shipped" aria-label="보정본 보냄">${r.shipped?"✓":""}</button><span class="ckd tn">${esc(stamp(r.shipped))}</span></td>`:`
     <td class="c">${r.kind==="원본"?"":`<button class="ck${r.ready?" r":""}" data-a="ship" data-id="${esc(b.id)}" data-r="${esc(r.id)}" data-v="ready" aria-label="${esc(r.kind)} 준비">${r.ready?"✓":""}</button><span class="ckd tn">${esc(stamp(r.ready))}</span>`}</td>
@@ -1535,7 +1540,7 @@ function msgConfirm(b){const k=pk(b),{a,k:kd,t}=ppl(b),growth=k==="growth",kk=Ma
 function frameLines(b){const fr=shipRows(b).filter(r=>r.kind==="액자"||/액자|캔버스|슬림/.test(r.kind)&&r.exk);
   const toInch=z=>({"8x10":"8x10인치","5x7":"5x7인치","11x14":"11x14인치","16x20":"16x20인치","20x24":"20x24인치","4x6":"4x6인치","11알 액자":"11x14인치","16알 액자":"16x20인치","20알 액자":"20x24인치","20알 슬림":"20R 슬림","100×70 캔버스":"캔버스","5×7 액자":"5x7인치","8×10 액자":"8x10인치"})[z]||z;
   if(!fr.length)return "- 8x10인치 액자 1개에 들어갈 사진 1장";
-  return fr.map(r=>{const q=r.exk?((b.ex||{})[r.exk]||1):1;return `- ${toInch(r.kind==="액자"?(r.size||"8x10"):r.kind)} 액자 ${q}개에 들어갈 사진 ${q}장`.replace("캔버스 액자","캔버스").replace("20R 슬림 액자","20R 슬림")}).join("\n")}
+  return fr.map(r=>{const q=r.cnt||(r.exk?((b.ex||{})[r.exk]||1):1);return `- ${toInch(r.kind==="액자"?(r.size||"8x10"):r.kind)} 액자 ${q}개에 들어갈 사진 ${q}장`.replace("캔버스 액자","캔버스").replace("20R 슬림 액자","20R 슬림")}).join("\n")}
 const MSGS={
   reserve:{l:"예약 접수",v:{"기본":msgReserve}},
   paid:{l:"입금 확인",v:{"기본":msgPaid}},
