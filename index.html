@@ -1608,6 +1608,7 @@ function refCard(key,label){const bs=Object.values(B).filter(x=>ckey(x)===key);i
 /* 추천인: 추천인 칸(refKey) 또는 방문동기 글자 "추천 (이름 #번호)"에서 찾음. 추천인 자료가 아직 안 불러와졌으면 불러온 뒤 다시 그림 */
 const refOf=c=>{if(!c)return null;if(c.refKey)return{k:c.refKey,n:c.refName||""};const m=/추천[^#]*#(\d+)/.exec(c.visit||"");return m?{k:"n"+m[1],n:((c.visit||"").match(/추천\s*\(?\s*([^#()]+?)\s*#/)||[])[1]||""}:null};
 const REFQ=new Set();
+let REFT=0;document.addEventListener("input",e=>{const t=e.target;if(!t||t.id!=="ce-ref")return;clearTimeout(REFT);REFT=setTimeout(async()=>{const q=t.value.replace(/\s*#\d*\s*$/,"").trim();if(!q)return;const d=q.replace(/\D/g,""),qe=q.replace(/[,()%]/g," ");const ors=[];if(qe.replace(/[\d\s-]/g,""))ors.push(`name.ilike.%${qe}%`);if(d.length>=4)ors.push(`phone.ilike.%${d.slice(-4)}%`,`phone2.ilike.%${d.slice(-4)}%`);if(!ors.length)return;const {data}=await sb.from("customers").select("customer_no,name,phone").or(ors.join(",")).order("customer_no",{ascending:false}).limit(30);const dl=$("ce-refl");if(!dl||!data)return;const have=new Set([...dl.options].map(o=>o.value));data.filter(x=>x.customer_no&&"n"+x.customer_no!==openKey).forEach(x=>{const v=`${x.name} #${x.customer_no}`;if(have.has(v))return;const o=document.createElement("option");o.value=v;o.label=x.phone||"";dl.appendChild(o);have.add(v)})},250)});
 function refHTML(c){let h="";const r=refOf(c);
   if(r){const card=refCard(r.k,"이 분을 추천한 고객");const no=+String(r.k).replace(/^n/,"");
     if(card)h+=card;else{if(no&&window.ensureCust&&!LOADED_C.has(no))ensureCust(no);h+=`<div class="refc"><span class="refl">이 분을 추천한 고객</span><b>${esc(r.n)}</b>${no?` <span class="cno">#${no}</span>`:""} <span class="refs">${no?"":"등록 안 된 고객"}</span></div>`}}
@@ -1622,7 +1623,7 @@ async function saveCustEdit(){
   const list=custBookings(),last=list.slice().sort(byDate).pop(),oldKey=openKey,c={...(CUST[oldKey]||{})};
   const name=$("ce-name").value.trim()||last.name,no=digits($("ce-no").value)||null,ref=$("ce-ref").value.trim();
   c.phone=$("ce-phone").value.trim();c.phone2=$("ce-phone2").value.trim();c.phone3=$("ce-phone3").value.trim();["2","3"].forEach(n=>{c["phoneName"+n]=$("ce-pn"+n).value.trim()});c.email=$("ce-email").value.trim();c.email2=$("ce-email2").value.trim();c.visit=$("ce-visit").value;c.bday=$("ce-bday").value.trim();c.anniv=$("ce-anniv").value.trim();c.family=$("ce-family").value.trim();
-  if(ref){const m=/#(\d+)\s*$/.exec(ref);const rk=m?"n"+m[1]:(Object.values(B).find(x=>x.name===ref)?ckey(Object.values(B).find(x=>x.name===ref)):"");c.refName=ref.replace(/\s*#\d+\s*$/,"");c.refKey=rk}else{c.refName="";c.refKey=""}
+  if(ref){const m=/#(\d+)\s*$/.exec(ref);const rk=m?"n"+m[1]:(Object.values(B).find(x=>x.name===ref)?ckey(Object.values(B).find(x=>x.name===ref)):"");c.refName=ref.replace(/\s*#\d+\s*$/,"");c.refKey=rk}else{c.refName="";c.refKey=""}REFQ.clear();
   if(no&&no!==last.customer_no&&Object.values(B).some(x=>x.customer_no===no&&ckey(x)!==oldKey)){toast(`#${no}은 다른 고객 번호예요`);return}
   CEDIT=false;
   const changeName=name!==last.name,changeNo=(no||null)!==(last.customer_no||null);
