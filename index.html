@@ -593,7 +593,7 @@ details.more summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(-
 </style>
 
 <header class="top"><div class="top-in">
-  <div class="brand">감탄사진관</div>
+  <div class="brand" data-a="home" role="button" tabindex="0" style="cursor:pointer">감탄사진관</div>
   <nav class="tabs" aria-label="화면">
     <button class="tab" data-a="tab" data-v="cal" aria-pressed="true">캘린더</button>
     <button class="tab" data-a="tab" data-v="today" aria-pressed="false">오늘</button>
@@ -1765,6 +1765,7 @@ document.addEventListener("click",e=>{
   if(dc&&isPhone()&&!e.target.closest("textarea")){e.preventDefault();selDay=dc.dataset.ds;draw();setTimeout(showAgenda,30);return}
   const t=e.target.closest("[data-a]");if(!t)return;
   if(/^(step|ship|flag|idq|ex|num|eth|etm)$/.test(t.dataset.a)){const q=["a","id","v","r","d"].filter(k=>t.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(t.dataset[k])}"]`).join("");requestAnimationFrame(()=>requestAnimationFrame(()=>{const n=document.querySelector(q);if(n)anim(n,"pop")}))}if(e.target!==t&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;if(downEl&&downEl!==t&&t.contains(downEl)&&/^(INPUT|TEXTAREA|SELECT)$/.test(downEl.tagName))return;{const ae=document.activeElement;if(ae&&ae!==t&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))ae.blur()}const a=t.dataset.a,id=t.dataset.id,b=id?B[id]:null,v=t.dataset.v;
+  if(a==="home"||(a==="tab"&&v==="cal"&&e.isTrusted)){clearQ();if(openKey)closeCust();calFilter=null;calY=+TODAY.slice(0,4);calM=+TODAY.slice(5,7)-1;selDay=TODAY;view="cal";document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v==="cal"));["cal","today","cust","stat"].forEach(n=>$("v-"+n).hidden=n!=="cal");draw();window.scrollTo(0,0);return}
   if(a==="tab"){if(v!=="cust")clearQ();view=v;document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===v));["cal","today","cust","stat"].forEach(n=>$("v-"+n).hidden=n!==v);draw();return}
   if(a==="calprev"||a==="calnext"){calM+=a==="calprev"?-1:1;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}draw();return}
   if(a==="mpick"){const m=$("mpick");if(m.hidden){pickY=calY;drawPick();m.hidden=false;t.setAttribute("aria-expanded","true")}else closePick();return}
