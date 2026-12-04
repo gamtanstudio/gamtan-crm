@@ -2128,9 +2128,10 @@ function sToB(s,cust){
   if(s.kind==="consult"&&s.state==="완료")steps.closed=steps.closed||s.date;
   if(s.kind==="consult"&&!ui.steps&&s.date<TODAY&&!s.state)steps.closed=s.date;
   const hist=!!s.booking_id; // 계약에 붙은 지난 일정(연기·취소·보충 등) → 기록 줄
+  if(hist&&s.kind==="consult")steps.closed=steps.closed||s.date; /* 상담 뒤 예약으로 이어진 상담은 그대로 "상담"으로 남김 */
   if(hist&&s.date<CUTOFF){delete steps.postponed}
   const lab=hist?(s.state||KLABEL[s.kind]||""):(KLABEL[s.kind]||"");
-  const o={...ui,id:ui._bkey||"s"+s.id,_sid:s.id,_bid:null,_hist:hist,kind:hist?"visit":(KINDMAP[s.kind]||"visit"),name:(cust&&cust.name)||ui.name||s.title||"",customer_no:s.customer_no,
+  const o={...ui,id:ui._bkey||"s"+s.id,_sid:s.id,_bid:null,_hist:hist,kind:hist&&s.kind!=="consult"?"visit":(KINDMAP[s.kind]||"visit"),name:(cust&&cust.name)||ui.name||s.title||"",customer_no:s.customer_no,
     date:s.date,time:s.start_time?s.start_time.slice(0,5):"",product:ui.product??(s.title||""),cal:ui.cal??([lab,(s.memo||"").split("\n")[0]].filter(Boolean).join(" ")||s.title||""),
     memo:ui.memo??(s.memo||""),steps,items:ui.items||[],payments:ui.payments||[]};
   delete o._bkey;return o;
