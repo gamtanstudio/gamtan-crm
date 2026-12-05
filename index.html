@@ -791,7 +791,9 @@ const needPay=b=>pays(b).some(p=>p.amount&&(!p.method||(needReceipt(p.method)&&!
 
 /* ===== 출고 항목: 저장된 것 + 상품에 따라 나가야 할 것(아직 안 만든 것은 회색 줄) ===== */
 function shipRows(b){
-  const items=(b.items||[]).filter(i=>!b.rn||i.exk||!["액자","보정본","보정 파일"].includes(i.kind)).map(i=>({...i})),p=P(b),k=pk(b);
+  const items=[],p=P(b),k=pk(b);
+  /* 같은 크기·같은 사진·같은 상태의 액자는 한 줄로 묶고 ×개수 (2026-12-05) */
+  (b.items||[]).filter(i=>!b.rn||i.exk||!["액자","보정본","보정 파일"].includes(i.kind)).map(i=>({...i})).forEach(i=>{if(i.kind==="액자"&&!i.exk){const g=items.find(x=>x.kind==="액자"&&!x.exk&&x.size===i.size&&(x.photo||"")===(i.photo||"")&&(x.ready||"")===(i.ready||"")&&(x.shipped||"")===(i.shipped||""));if(g){g.cnt=(g.cnt||1)+1;(g._ids=g._ids||[g.id]).push(i.id);return}}items.push(i)});
   const has=kind=>items.some(i=>i.kind===kind);
   const v=[];
   if(p&&!p.idlike&&!b.rn){ /* 리뷰노트는 원본만 (액자·보정본 없음) */
@@ -1671,6 +1673,8 @@ async function makeNext(b){
 }
 function setPayments(b,list,msg){save(b.id,{payments:list},msg)}
 function rowsWithEdit(b,i,patch){const r=clone(priceRows(b));if(r[i])Object.assign(r[i],patch);return r}
+/* 묶인 액자 줄(×2 등)은 묶인 액자 모두 같이 바꿈 */
+function grpSync(b,rid,items,it,keys){const r=shipRows(b).find(x=>x.id===rid);if(!r||!r._ids)return;r._ids.forEach(x=>{const o=items.find(y=>y.id===x);if(o&&o!==it)keys.forEach(k=>o[k]=it[k])})}
 function materialize(b,rid){const items=clone(b.items||[]);const r=shipRows(b).find(x=>x.id===rid);if(!r)return[items,null];
   if(r.virtual){const n={id:uid("i"),kind:r.kind,size:r.size||"",photo:"",ready:null,shipped:null};if(r.exk)n.exk=r.exk;items.push(n);return[items,n]}
   return[items,items.find(x=>x.id===rid)]}
@@ -1856,7 +1860,7 @@ document.addEventListener("click",e=>{
   if(a==="pay-del"){const i=+t.dataset.i,l=clone(pays(b)),p=l[i];if(!p)return;l.splice(i,1);setPayments(b,l,p.amount?`결제 줄 지움 (${money(p.amount)}원${p.method?" · "+p.method:""})`:null);return}
   if(a==="pay-add"){const amt=+t.dataset.amt||0;setPayments(b,[...clone(pays(b)),{id:uid("p"),date:TODAY,amount:amt,kind:v,method:"",receipt:""}],amt?`${v} ${money(amt)}원 줄 추가`:null);return}
   if(a==="pay-del"){const l=clone(pays(b)),x=l.splice(+t.dataset.i,1)[0];setPayments(b,l,`입금 지움 (${x.kind} ${money(x.amount)})`);return}
-  if(a==="ship"){const [items,it]=materialize(b,t.dataset.r);if(!it)return;const f=v;const on=!!it[f];it[f]=on?null:TODAY;if(f==="shipped"&&!on&&it.kind!=="원본"&&!it.ready)it.ready=TODAY;
+  if(a==="ship"){const [items,it]=materialize(b,t.dataset.r);if(!it)return;const f=v;const on=!!it[f];it[f]=on?null:TODAY;if(f==="shipped"&&!on&&it.kind!=="원본"&&!it.ready)it.ready=TODAY;grpSync(b,t.dataset.r,items,it,["ready","shipped"]);
     const patch={items};if(it.kind==="원본"&&f==="shipped")patch.steps={orig:on?null:TODAY};save(id,patch,`${it.kind} ${f==="ready"?"준비":"출고"}${on?" 되돌림":""}`);return}
   if(a==="item-del"){save(id,{items:clone(b.items||[]).filter(x=>x.id!==t.dataset.r)},"출고 항목 지움");return}
   if(a==="item-form"){FORM={id,type:"item"};refresh();return}
@@ -1902,8 +1906,8 @@ document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.f==
   if(f==="exl-amt"){const L=exList(b).map(x=>({...x}));const x=L.find(y=>y.id===t.dataset.v);if(!x)return;const oa=+x.amt||0,na=+String(t.value).replace(/\D/g,"")||0;x.amt=na;const ex={...(b.ex||{}),_list:L};const patch={ex,priceItems:null};if(+b.priceOverride)patch.priceOverride=+b.priceOverride+na-oa;save(id,patch,`${x.label} 금액 ${money(na)}`);return}
   if(f==="pl-lbl"){const i=+t.dataset.i;const L=plRows(b).map(x=>({...x}));if(!L[i])return;const nl=String(t.value).trim(),ol=L[i].label||"";if(nl===ol)return;L[i].label=nl;save(id,{priceItems:L,priceOverride:L.reduce((s,x)=>s+(+x.amt||0),0)},`내역 ${ol} → ${nl}`);return}
   if(f==="pl-amt"){const i=+t.dataset.i;const L=plRows(b).map(x=>({...x}));if(!L[i])return;const na=+String(t.value).replace(/[^\d-]/g,"")||0;const oa=+L[i].amt||0;if(na===oa)return;L[i].amt=na;save(id,{priceItems:L,priceOverride:L.reduce((s,x)=>s+(+x.amt||0),0)},`${L[i].label||"금액"} ${money(oa)} → ${money(na)}`);return}
-  if(f==="ship-size"){const [items,it]=materialize(b,t.dataset.r);if(!it)return;it.size=t.value;save(id,{items},`액자 ${t.value}`);return}
-  if(f==="ship-photo"){const [items,it]=materialize(b,t.dataset.r);if(!it)return;it.photo=t.value.trim();save(id,{items});return}
+  if(f==="ship-size"){const [items,it]=materialize(b,t.dataset.r);if(!it)return;it.size=t.value;grpSync(b,t.dataset.r,items,it,["size"]);save(id,{items},`액자 ${t.value}`);return}
+  if(f==="ship-photo"){const [items,it]=materialize(b,t.dataset.r);if(!it)return;it.photo=t.value.trim();grpSync(b,t.dataset.r,items,it,["photo"]);save(id,{items});return}
   if(f==="gs-c"||f==="gs-y"){const m=/^(\d+)-(\d+)$/.exec(b.gs||"")||[null,"",""];const c=f==="gs-c"?digits(t.value):m[1],y=f==="gs-y"?digits(t.value):m[2];save(id,{gs:c&&y?`${c}-${y}`:""},`가성 회차 ${c}-${y}`);return}
   if(["pet","weekend","up11"].includes(f)){save(id,{[f]:t.checked,priceItems:null});return}
   if(f==="date"||f==="time"){const patch={[f]:t.value};if(f==="date"&&t.value&&b.kind==="consult"){patch.kind="shoot";if(!b.customer_no)setTimeout(()=>assignNumber(ckey(B[id])),0)}if(f==="date"&&t.value&&(b.steps||{}).postponed)patch.steps={postponed:null};save(id,patch,`${f==="date"?"날짜":"시간"} → ${t.value}`);return}
