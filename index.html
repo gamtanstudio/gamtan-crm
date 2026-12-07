@@ -724,12 +724,12 @@ const PRODUCTS={
   bigfam_old:{name:"대가족(이전)",c:"#d97706",base:150000,flat:1,petAdd:50000,up11:200000,frame:"8x10",orig:false},
   bigfam_orig:{name:"대가족 원본형",c:"#c2410c",base:650000,flat:1,petAdd:50000,up11:150000,frame:"8x10",orig:true},
   growth:{name:"가족성장 프로젝트",c:"#db2777",base:150000,kidStep:20000,growth:1,frame:"8x10",orig:true},
-  kids:{name:"베이비&키즈 프로필",c:"#7c3aed",base:150000,frame:"5x7",orig:true},
-  profile:{name:"감탄 프로필",c:"#0891b2",base:200000,frame:null,orig:false},
-  perform:{name:"연주 프로필",c:"#0e7490",base:250000,pp:1,rb:2,extraRetouch:30000,frame:null,orig:false},
-  audition:{name:"오디션 프로필",c:"#0e7490",base:200000,extraRetouch:30000,frame:null,orig:false},
+  kids:{name:"베이비&키즈 프로필",c:"#7c3aed",base:150000,pp:"kid",frame:"5x7",orig:true},
+  profile:{name:"감탄 프로필",c:"#0891b2",base:200000,pp:1,frame:null,orig:false},
+  perform:{name:"연주 프로필",c:"#0e7490",base:250000,pp:2,rb:2,extraRetouch:30000,frame:null,orig:false},
+  audition:{name:"오디션 프로필",c:"#0e7490",base:200000,pp:1,extraRetouch:30000,frame:null,orig:false},
   friend:{name:"우정 촬영",c:"#0d9488",base:100000,perHead:60000,frame:"5x7",orig:true},
-  jangsu:{name:"부모님 장수 프로필",c:"#78716c",base:200000,frame:"11x14",nopick:1}, /* 장수는 원본 없음 */
+  jangsu:{name:"부모님 장수 프로필",c:"#78716c",base:200000,pp:1,frame:"11x14",nopick:1}, /* 장수는 원본 없음 */
   halfid:{name:"반명함",c:"#64748b",base:30000,frame:null,orig:false,idlike:1},
   id:{name:"증명사진",c:"#64748b",base:30000,perPerson:1,frame:null,orig:false,idlike:1},
   etc:{name:"기타",c:"#475569",base:0,frame:null,orig:false}
@@ -753,6 +753,8 @@ const pk=b=>{const k=b.pkey||guessKey(b);return k==="bigfam"&&!isNewP(b)?"bigfam
 /* 대가족 STORY 액자: 촬영금액 구간별 */
 function bigFrame(b){const p=PRODUCTS.bigfam,n=((+b.adults||0)+(+b.kids||0))||p.baseN,amt=p.base+Math.max(0,n-p.baseN)*p.perAdd+(b.pet?p.petAdd:0);return amt>=1200000?"캔버스":amt>=1000000?"20x24":amt>=800000?"16x20":amt>=600000?"11x14":"8x10"}
 const P=b=>PRODUCTS[pk(b)]||null;
+/* 1인 기준 상품(프로필류·키즈)은 인원수만큼 — 2026-12-07 이후 계약부터 (그 전 예약 금액은 그대로) */
+const ppN=(b,p)=>!p.pp||(b.booked||TODAY)<"2026-12-07"&&p.pp!==2?1:p.pp==="kid"?Math.max(1,+b.kids||1):Math.max(1,(+b.adults||1)+(+b.kids||0));
 function calcRows(b){
   if(!b.pkey)return null;const K=pk(b),p=pdef(K,b);if(!p)return null;const rows=[];let shoot=0;const ad=+b.adults||2,kd=+b.kids||0;
   if(p.growth){const k=Math.max(1,kd);shoot=p.base+(k-1)*p.kidStep;rows.push([`가족성장 ${2+k}인 (자녀 ${k}명) · 1년분`,shoot])}
@@ -760,7 +762,8 @@ function calcRows(b){
   else if(p.flat){shoot=p.base;rows.push([p.name+(K==="bigfam_orig"?" (7인 기준)":" (15인 이하)"),p.base]);if(b.pet){shoot+=p.petAdd;rows.push(["반려동물 추가",p.petAdd])}
     if(b.up11){shoot+=p.up11;rows.push([K==="bigfam_old"?"8x10 → 11x14(11알) 변경 (총 35만)":"원본형 11x14(11알) 변경 (총 80만)",p.up11])}}
   else if(p.perHead){const n=Math.max(1,+b.adults||1);shoot=p.base+n*p.perHead;rows.push(["촬영비",p.base],[`${n}인 × ${money(p.perHead)} (개인별 5x7 액자 · 전체 원본)`,n*p.perHead])}
-  else if(p.extraRetouch!==undefined){const n=p.pp?Math.max(1,(+b.adults||1)+(+b.kids||0)):1;shoot=p.base*n;rows.push([p.name+(n>1?` ${n}인 (1인 보정 ${p.rb||1}장)`:` (보정 ${p.rb||1}장)`),shoot]); /* 연주 프로필 1인 25만 (2026-12-07) */const r=+b.retouch||0;if(r){shoot+=r*p.extraRetouch;rows.push([`추가 보정 ${r}장`,r*p.extraRetouch])}}
+  else if(p.pp&&p.extraRetouch===undefined){const n=ppN(b,p);shoot=p.base*n;rows.push([p.name+(n>1?` ${n}인`:""),shoot])}
+  else if(p.extraRetouch!==undefined){const n=ppN(b,p);shoot=p.base*n;rows.push([p.name+(n>1?` ${n}인 (1인 보정 ${p.rb||1}장)`:` (보정 ${p.rb||1}장)`),shoot]); /* 연주 프로필 1인 25만 (2026-12-07) */const r=+b.retouch||0;if(r){shoot+=r*p.extraRetouch;rows.push([`추가 보정 ${r}장`,r*p.extraRetouch])}}
   else if(p.perPerson&&ID_TYPES.some(t=>(b.idq||{})[t.k])){ID_TYPES.forEach(t=>{const q=+(b.idq||{})[t.k]||0;if(q){shoot+=q*t.p;rows.push([t.add?(q>1?`${t.label} ${q}`:t.label):`${t.label} ${q}인`,q*t.p])}})}
   else if(p.perPerson){const n=Math.max(1,ad);shoot=p.base*n;rows.push([`${p.name} ${n}인`,shoot])}
   else if(p.weekendAdd!==undefined){shoot=p.base;rows.push([p.name,p.base]);if(b.weekend){shoot+=p.weekendAdd;rows.push(["주말·공휴일 추가",p.weekendAdd])}}
@@ -1301,7 +1304,7 @@ function calcBar(b){
   if(p.baseN)h+=num("adults",+b.adults||0,"성인")+num("kids",+b.kids||0,"아이");
   if(p.adultAdd!==undefined||p.growth||p.perPerson)h+=num("adults",+b.adults||(p.perPerson?1:2),p.perPerson?"인원":"성인");
   if(p.adultAdd!==undefined||p.growth)h+=num("kids",p.growth?Math.max(1,+b.kids||1):(+b.kids||0),"아이");
-  if(p.pp)h+=num("adults",+b.adults||1,"성인")+num("kids",+b.kids||0,"아이");
+  if(p.pp)h+=p.pp==="kid"?num("kids",Math.max(1,+b.kids||1),"아이"):num("adults",+b.adults||1,"성인")+num("kids",+b.kids||0,"아이");
   if(p.perHead)h+=num("adults",+b.adults||1,"인원");if(p.extraRetouch!==undefined)h+=num("retouch",+b.retouch||0,"추가 보정");
   if(p.petAdd)h+=chk("pet","반려동물");if(p.up11)h+=chk("up11","11알");
   const fz=((b.items||[]).find(i=>i.kind==="액자")||{}).size||(p.frameTier?bigFrame(b):p.frame);const incl=b.rn?"원본":[p.frame?`${fz} 액자`:"",p.orig?"원본":""].filter(Boolean).join(" · ");
@@ -1855,7 +1858,7 @@ document.addEventListener("click",e=>{
   if(a==="shiptog"){SHIPOPEN.has(id)?SHIPOPEN.delete(id):SHIPOPEN.add(id);drawCard(b);return}
   if(a==="det"){DET.has(id)?DET.delete(id):DET.add(id);drawCard(b);return}
   if(a==="pkey"){save(id,{pkey:v,priceItems:null,priceOverride:null,booked_pkey:b.booked_pkey||b.pkey||v},`상품 → ${PRODUCTS[v].name}`);return}
-  if(a==="num"){const pp=PRODUCTS[b.pkey]||{};const min=v==="kids"&&pp.growth?1:v==="adults"?1:0;const cur=+b[v]||(v==="adults"?(pp.perPerson||pp.perHead||pp.pp?1:2):v==="kids"&&pp.growth?1:0);save(id,{[v]:Math.max(min,cur+(+t.dataset.d)),priceItems:null});return}
+  if(a==="num"){const pp=PRODUCTS[b.pkey]||{};const min=v==="kids"&&(pp.growth||pp.pp==="kid")?1:v==="adults"?1:0;const cur=+b[v]||(v==="adults"?(pp.perPerson||pp.perHead||pp.pp?1:2):v==="kids"&&(pp.growth||pp.pp==="kid")?1:0);save(id,{[v]:Math.max(min,cur+(+t.dataset.d)),priceItems:null});return}
   if(a==="recalc"){save(id,{priceItems:null,priceOverride:null},"금액 계산대로 다시");return}
   if(a==="toorig"){save(id,{pkey:"bigfam_orig",booked_pkey:b.booked_pkey||"bigfam",priceItems:null,needOrig:true},"대가족 → 원본형으로 변경");return}
   if(a==="pi-add"){save(id,{priceItems:[...clone(priceRows(b)),{label:"추가 항목",amt:0}]});return}
