@@ -672,6 +672,7 @@ details.more summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(-
     <div class="mrow2"><label>성인<input class="inp" id="n-adults" type="number" min="0" value="2" inputmode="numeric"></label><label>아이<input class="inp" id="n-kids" type="number" min="0" value="0" inputmode="numeric"></label></div>
     <div class="nopts"><label class="pchk"><input type="checkbox" id="n-pet"> 반려동물</label><label class="pchk" id="n-up11w" hidden><input type="checkbox" id="n-up11"> 11알 액자로</label></div>
     <div class="nprice" id="n-price" hidden></div>
+    <label id="n-amtw" hidden>금액<input class="inp num" id="n-amt" inputmode="numeric" autocomplete="off"></label>
     <div class="ncmp" id="n-cmp" hidden></div>
     <label>상담 내용<textarea class="inp nmemo" id="n-memo" rows="2" placeholder="통화하면서 적기"></textarea></label>
     <label>날짜<input class="inp" id="n-date" type="date"></label>
@@ -2013,7 +2014,7 @@ function scriptHTML(){return `<details><summary><span class="sn">📋</span><spa
 $("n-script").innerHTML=scriptHTML();
 const CMPK=["simpfam","story","bigfam"];
 function nBook(k){return{pkey:k||null,adults:+$("n-adults").value||0,kids:+$("n-kids").value||0,pet:$("n-pet").checked,up11:$("n-up11").checked&&!!(PRODUCTS[k]||{}).up11,product:"",cal:""}}
-function nPrice(){const k=$("n-pkey").value,p=PRODUCTS[k];$("n-up11w").hidden=!(p&&p.up11);
+function nPrice(){const k=$("n-pkey").value,p=PRODUCTS[k];$("n-up11w").hidden=!(p&&p.up11);$("n-amtw").hidden=k!=="etc";
   const rows=k?calcRows(nBook(k))||[]:[];const tot=rows.reduce((a,r)=>a+(+r.amt||0),0);
   $("n-price").hidden=!rows.length;setHTML($("n-price"),rows.map(r=>`<div class="pr"><span>${esc(r.label)}</span><span class="tn">${money(r.amt)}</span></div>`).join("")+(rows.length?`<div class="pt"><span>금액</span><span class="tn">${money(tot)}원</span></div>`:""));
   const fam=!k||FAMK.includes(k)&&k!=="growth";$("n-cmp").hidden=!fam;
@@ -2033,7 +2034,7 @@ function openModal(here){MGEN++;$("modal").classList.remove("closing");
   modalForCust=here&&openKey?custBookings().sort(byDate).pop():null;
   $("mtitle").textContent=modalForCust?`${modalForCust.name}님 새 예약 · 상담`:"새 예약 · 상담";
   $("n-name").value=modalForCust?modalForCust.name:"";$("n-phone").value=modalForCust?((CUST[openKey]||{}).phone||""):"";
-  $("n-date").value=selDay||TODAY;$("n-time").value="";$("n-adults").value=modalForCust?(modalForCust.adults||2):2;$("n-kids").value=modalForCust?(modalForCust.kids||0):0;$("n-cal").value="";$("n-cal").dataset.dirty="";$("n-pet").checked=false;$("n-up11").checked=false;$("n-memo").value="";$("n-memo").style.height="";setTime("");calPreview();nPrice();nHit();
+  $("n-date").value=selDay||TODAY;$("n-time").value="";$("n-adults").value=modalForCust?(modalForCust.adults||2):2;$("n-kids").value=modalForCust?(modalForCust.kids||0):0;$("n-cal").value="";$("n-cal").dataset.dirty="";$("n-pet").checked=false;$("n-up11").checked=false;$("n-memo").value="";$("n-amt").value="";$("n-memo").style.height="";setTime("");calPreview();nPrice();nHit();
   $("modal").hidden=false;setTimeout(()=>$(modalForCust?"n-pkey":"n-name").focus(),30);
 }
 document.addEventListener("submit",e=>{if(e.target.id==="cedit"){e.preventDefault();saveCustEdit()}});
@@ -2050,7 +2051,7 @@ $("mform").addEventListener("submit",async e=>{
     else if(hitKey){if(cons&&normP(phone).length<10){tkey=hitKey;nmx=custName(hitKey)||nm}else{no=await assignNumber(hitKey);nmx=custName("n"+no)||custName(hitKey)||nm}}
     else if(!cons||normP(phone).length>=10){no=await noForPhone(phone);if(CUST["n"+no])nmx=custName("n"+no)||nmx}}
   const id=uid("b");if(cons&&!no&&!tkey)tkey="t"+id;const nowK=new Date(Date.now()+9*3600e3).toISOString();const doc={name:nmx,customer_no:no,tkey,date:cons?nowK.slice(0,10):$("n-date").value,time:cons?nowK.slice(11,16):$("n-time").value,up11:$("n-up11").checked&&!!(PRODUCTS[pkey]||{}).up11,product:"",pkey:pkey||null,booked_pkey:pkey||null,
-    adults:+$("n-adults").value||0,kids:+$("n-kids").value||0,pet:$("n-pet").checked,cal:(()=>{const v=$("n-cal").value.replace(/\s+/g," ").trim();return v===nAuto()?"":v})(),growth:pkey==="growth",gs:"",kind:cons?"consult":"shoot",memo:$("n-memo").value.trim(),steps:{},items:[],payments:[],origin:"앱에서 등록",by:who()};
+    adults:+$("n-adults").value||0,kids:+$("n-kids").value||0,pet:$("n-pet").checked,cal:(()=>{const v=$("n-cal").value.replace(/\s+/g," ").trim();return v===nAuto()?"":v})(),growth:pkey==="growth",gs:"",kind:cons?"consult":"shoot",memo:$("n-memo").value.trim(),...(pkey==="etc"&&digits($("n-amt").value)?{priceItems:[{label:"기타",amt:digits($("n-amt").value)}]}:{}),steps:{},items:[],payments:[],origin:"앱에서 등록",by:who()};
   B[id]={id,...doc};closeModal();openCust(id);
   try{await db.doc("bookings/"+id).set(doc);{const k=no?"n"+no:tkey;if(phone&&k&&!normP((CUST[k]||{}).phone)){const c={...(CUST[k]||{}),phone};CUST[k]=c;await db.doc("customers/"+k).set(c)}}
     if(hitKey&&!modalForCust)toast(`기존 손님 ${nmx}${no?" #"+no:""}에 붙였어요`);log(id,cons?`상담 저장${pkey?" · "+PRODUCTS[pkey].name:""}${totalOf(doc)?" "+money(totalOf(doc))+"원":""}`:`예약 등록 ${md(doc.date)} ${tm(doc.time)}`)}
