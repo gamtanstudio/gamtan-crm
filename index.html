@@ -1790,6 +1790,8 @@ document.addEventListener("click",e=>{
   if(a==="nvack"){NVACK[v]=1;nvBtn(false);refresh();sb.from("naver_ack").insert({naver_booking_no:v,who:ME?ME.name:null}).then(({error})=>{if(error&&error.code!=="23505")toast("저장 못 했어요 — 다시 눌러 주세요")});toast("목록에서 뺐어요");return}
   if(a==="sxy"){sxY+=+v;sxM=0;drawStat();return}
   if(a==="sxm"){sxM=+v===sxM&&+v?0:+v;drawStat();return}
+  if(a==="sxday"){sxDay=sxDay===v?"":v;drawStat();return}
+  if(a==="sxopen"){openCust(v);return}
   if(a==="calls"){const el=$("calllog");if(el.hidden){drawCalls();el.hidden=false}else el.hidden=true;return}
   if(a==="nedit"){if(t.querySelector("textarea"))return;const n=(NOTES[openKey]||[]).find(x=>String(x.id)===id);if(!n)return;
     t.innerHTML=`<textarea class="inp" rows="3" style="width:100%;font:inherit"></textarea><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button type="button" class="mini" data-a="nsave" data-id="${esc(id)}">저장</button><button type="button" class="mini" data-a="ncancel">취소</button></div>`;
@@ -2403,6 +2405,40 @@ async function loadStat(){if(STXL)return;STXL=true;put("v-stat",`<div class="emp
   const rows=parts.flat(),tot={};rows.forEach(p=>{tot[p.booking_id]=(tot[p.booking_id]||0)+(+p.amount||0)});
   STX=rows.filter(p=>p.paid_at).map(p=>({d:p.paid_at.slice(0,10),a:+p.amount||0,m:SXMETH.includes(p.method)?p.method:(p.method?"기타":"미정"),k:sxKind(p.bookings,tot[p.booking_id]||0)}));
   STXL=false;if(view==="stat")drawStat()}
+/* 일별 표 (SM 일별합계처럼) — 계약 총액은 계약일, 입금은 돈 받은 날 기준; 날짜 누르면 고객별 내역 (2026-12-07) */
+let SXD=null,SXDK="",sxDay="";
+async function loadSxDay(y,m){const k=y+"-"+m;if(SXDK===k)return;SXDK=k;SXD=null;sxDay="";
+  const q2=n=>String(n).padStart(2,"0"),f=`${y}-${q2(m)}-01`,t=`${y}-${q2(m)}-${q2(new Date(y,m,0).getDate())}`;
+  const {data:pay}=await sb.from("payments").select("booking_id,customer_no,paid_at,amount,kind,method,receipt").gte("paid_at",f).lte("paid_at",t).order("paid_at");
+  await fetchBookings(q=>q.gte("contract_date",f).lte("contract_date",t));
+  const have=new Set(Object.values(B).map(b=>b._bid||b.id)),need=[...new Set((pay||[]).map(p=>p.booking_id).filter(id=>id&&!have.has(id)))];
+  for(let i=0;i<need.length;i+=100)await fetchBookings(q=>q.in("id",need.slice(i,i+100)));
+  if(SXDK!==k)return;SXD={f,t,pay:pay||[]};if(view==="stat")drawStat()}
+function sxDayHTML(){
+  if(!SXD)return`<div class="grp"><h3>일별 내역</h3><div class="empty">불러오는 중…</div></div>`;
+  const bm={};Object.values(B).forEach(b=>{if(b.kind==="shoot"&&!b._hist)bm[b._bid||b.id]=b});
+  const days={},D=d=>days[d]=days[d]||{c:0,p:0,m:{},cl:[],pl:[]},mk=p=>SXMETH.includes(p.method)?p.method:(p.method?"기타":"미정");
+  /* 계약 총액: 금액 줄에 날짜가 있으면 그 날(추가·할인한 날), 없으면 계약일 */
+  Object.values(bm).forEach(b=>{if(status(b).k==="취소")return;const L=Array.isArray(b.priceItems)&&b.priceItems.length?b.priceItems:null;const inR=d=>d&&d>=SXD.f&&d<=SXD.t;
+    if(L)L.forEach(r=>{const d=r.d||b.booked;if(!inR(d))return;const x=D(d),a=+r.amt||0;x.c+=a;x.cl.push({b,label:r.label||"",a})});
+    else if(inR(b.booked)){const x=D(b.booked),a=totalOf(b);x.c+=a;x.cl.push({b,label:(PRODUCTS[b.pkey]||{}).name||b.product||"",a})}});
+  SXD.pay.forEach(p=>{const a=+p.amount||0;if(!a)return;const x=D(p.paid_at.slice(0,10)),m=mk(p);x.p+=a;x.m[m]=(x.m[m]||0)+a;x.pl.push(p)});
+  const last=SXD.t<TODAY?SXD.t:TODAY,list=[];for(let d=last;d>=SXD.f;d=addDays(d,-1))list.push(d);
+  const W="일월화수목금토",cash=x=>Object.entries(x.m).filter(([m])=>!["카드","계좌이체"].includes(m)).reduce((s,[,v])=>s+v,0);
+  const nm=b=>b?`<button class="mini" data-a="sxopen" data-v="${esc(b.id)}">${esc(b.name||"")} #${b.customer_no||""}</button>`:"";
+  const td='style="padding:7px 10px;text-align:right;white-space:nowrap"',th='style="padding:7px 10px;text-align:right;color:var(--muted);font-weight:700;white-space:nowrap"';
+  let T={c:0,p:0,m:{}},rows="";
+  list.forEach(d=>{const x=days[d]||{c:0,p:0,m:{},cl:[],pl:[]};T.c+=x.c;T.p+=x.p;Object.entries(x.m).forEach(([m,v])=>T.m[m]=(T.m[m]||0)+v);
+    const on=sxDay===d,dw=W[new Date(d+"T00:00").getDay()],has=x.cl.length||x.pl.length;
+    rows+=`<tr data-a="sxday" data-v="${d}" style="cursor:${has?"pointer":"default"};border-top:1px solid var(--line2);${on?"background:var(--bg2,#f3f4f8)":""}"><td style="padding:7px 10px;white-space:nowrap;${dw==="일"?"color:#d33":dw==="토"?"color:#2563eb":""}">${+d.slice(5,7)}/${+d.slice(8)} (${dw})${has?" ▾":""}</td><td ${td} class="tn">${x.c?money(x.c):"·"}</td><td ${td} class="tn"><b>${x.p?money(x.p):"·"}</b></td><td ${td} class="tn">${x.m["카드"]?money(x.m["카드"]):"·"}</td><td ${td} class="tn">${x.m["계좌이체"]?money(x.m["계좌이체"]):"·"}</td><td ${td} class="tn">${cash(x)?money(cash(x)):"·"}</td></tr>`;
+    if(on&&has){const cl=x.cl.map(o=>`<div style="padding:4px 0">계약 · ${nm(o.b)} ${esc(o.label)} <b class="tn">${money(o.a)}</b></div>`).join(""),
+      pl=x.pl.map(p=>{const b=bm[p.booking_id];return`<div style="padding:4px 0">입금 · ${b?nm(b):"#"+(p.customer_no||"")} ${esc(p.kind||"")} <b class="tn">${money(+p.amount||0)}</b> · ${esc(p.method||"미정")}${p.receipt&&/현금영수증/.test(p.receipt)?" · 현금영수증":""}</div>`}).join("");
+      rows+=`<tr><td colspan="6" style="padding:6px 14px 10px;background:var(--bg2,#f3f4f8);font-size:13px">${cl}${pl}</td></tr>`}});
+  const rc=SXD.pay.filter(p=>p.receipt&&/현금영수증/.test(p.receipt)).reduce((s,p)=>s+(+p.amount||0),0);
+  const meth=SXMETH.filter(m=>T.m[m]).map(m=>`<span style="margin-right:14px">${m} <b class="tn">${money(T.m[m])}</b></span>`).join("")+(rc?`<span>현금영수증 <b class="tn">${money(rc)}</b></span>`:"");
+  return`<div class="grp"><h3>일별 내역 · ${+SXD.f.slice(5,7)}월<span>날짜를 누르면 고객별 내역</span></h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th style="padding:7px 10px;text-align:left;color:var(--muted)">날짜</th><th ${th}>계약 총액</th><th ${th}>입금</th><th ${th}>카드</th><th ${th}>계좌</th><th ${th}>현금·기타</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr style="border-top:2px solid var(--line);font-weight:800"><td style="padding:8px 10px">합계</td><td ${td} class="tn">${money(T.c)}</td><td ${td} class="tn">${money(T.p)}</td><td ${td} class="tn">${money(T.m["카드"]||0)}</td><td ${td} class="tn">${money(T.m["계좌이체"]||0)}</td><td ${td} class="tn">${money(Object.entries(T.m).filter(([m])=>!["카드","계좌이체"].includes(m)).reduce((s,[,v])=>s+v,0))}</td></tr></tfoot></table></div>
+  <div style="padding:10px 14px;font-size:13px;border-top:1px solid var(--line2)">${meth||""}</div></div>`}
 function sxSum(from,to){const o={sum:0,n:0,k:{},m:{}};STX.forEach(p=>{if(p.d<from||p.d>to)return;o.sum+=p.a;o.n++;o.k[p.k]=(o.k[p.k]||0)+p.a;o.m[p.m]=(o.m[p.m]||0)+p.a});return o}
 function drawStat(){
   if(!STX){loadStat();return}
@@ -2428,7 +2464,8 @@ function drawStat(){
   <div class="sxcards"><div class="sxcard"><small>${per} 매출</small><b>${sxMan(A.sum)}</b></div><div class="sxcard"><small>작년 같은 기간</small><b>${sxMan(B.sum)}</b></div><div class="sxcard"><small>작년 대비</small><b class="${dCls}">${dTxt}</b></div><div class="sxcard"><small>결제 건수</small><b>${A.n.toLocaleString()}</b></div></div>
   <div class="grp"><h3>월별 매출<span class="sxleg"><i class="b1"></i>${y} <i class="b0"></i>${y-1}</span></h3><div class="sxchart">${bars}</div></div>
   <div class="grp"><h3>상품별 · ${per}<span>작년 · 대비</span></h3>${prow||`<div class="empty">없음</div>`}</div>
-  <div class="grp"><h3>결제 수단 · ${per}</h3>${mrow||`<div class="empty">없음</div>`}</div>`);
+  <div class="grp"><h3>결제 수단 · ${per}</h3>${mrow||`<div class="empty">없음</div>`}</div>${sxM?sxDayHTML():""}`);
+  if(sxM)loadSxDay(y,sxM);
 }
 
 /* 네이버 예약 — 들어오면 할 일(다른 상품 끄기·CRM 등록) / 취소되면 다시 켜기. '확인'은 서버(naver_ack)에 저장 → 폰 알림도 멈춤 */
