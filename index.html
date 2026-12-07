@@ -725,7 +725,7 @@ const PRODUCTS={
   bigfam_orig:{name:"대가족 원본형",c:"#c2410c",base:650000,flat:1,petAdd:50000,up11:150000,frame:"8x10",orig:true},
   growth:{name:"가족성장 프로젝트",c:"#db2777",base:150000,kidStep:20000,growth:1,frame:"8x10",orig:true},
   kids:{name:"베이비&키즈 프로필",c:"#7c3aed",base:150000,pp:"kid",frame:"5x7",orig:true},
-  profile:{name:"감탄 프로필",c:"#0891b2",base:200000,pp:1,frame:null,orig:false},
+  profile:{name:"감탄 프로필",c:"#0891b2",base:200000,pp:1,rb:2,frame:null,orig:false},
   perform:{name:"연주 프로필",c:"#0e7490",base:250000,pp:2,rb:2,extraRetouch:30000,frame:null,orig:false},
   audition:{name:"오디션 프로필",c:"#0e7490",base:200000,pp:1,extraRetouch:30000,frame:null,orig:false},
   friend:{name:"우정 촬영",c:"#0d9488",base:100000,perHead:60000,frame:"5x7",orig:true},
@@ -762,7 +762,7 @@ function calcRows(b){
   else if(p.flat){shoot=p.base;rows.push([p.name+(K==="bigfam_orig"?" (7인 기준)":" (15인 이하)"),p.base]);if(b.pet){shoot+=p.petAdd;rows.push(["반려동물 추가",p.petAdd])}
     if(b.up11){shoot+=p.up11;rows.push([K==="bigfam_old"?"8x10 → 11x14(11알) 변경 (총 35만)":"원본형 11x14(11알) 변경 (총 80만)",p.up11])}}
   else if(p.perHead){const n=Math.max(1,+b.adults||1);shoot=p.base+n*p.perHead;rows.push(["촬영비",p.base],[`${n}인 × ${money(p.perHead)} (개인별 5x7 액자 · 전체 원본)`,n*p.perHead])}
-  else if(p.pp&&p.extraRetouch===undefined){const n=ppN(b,p);shoot=p.base*n;rows.push([p.name+(n>1?` ${n}인`:""),shoot])}
+  else if(p.pp&&p.extraRetouch===undefined){const n=ppN(b,p);shoot=p.base*n;rows.push([p.name+(n>1?` ${n}인`:"")+(p.rb&&(b.booked||TODAY)>="2026-12-07"?` (1인 보정 ${p.rb}장)`:""),shoot])}
   else if(p.extraRetouch!==undefined){const n=ppN(b,p);shoot=p.base*n;rows.push([p.name+(n>1?` ${n}인 (1인 보정 ${p.rb||1}장)`:` (보정 ${p.rb||1}장)`),shoot]); /* 연주 프로필 1인 25만 (2026-12-07) */const r=+b.retouch||0;if(r){shoot+=r*p.extraRetouch;rows.push([`추가 보정 ${r}장`,r*p.extraRetouch])}}
   else if(p.perPerson&&ID_TYPES.some(t=>(b.idq||{})[t.k])){ID_TYPES.forEach(t=>{const q=+(b.idq||{})[t.k]||0;if(q){shoot+=q*t.p;rows.push([t.add?(q>1?`${t.label} ${q}`:t.label):`${t.label} ${q}인`,q*t.p])}})}
   else if(p.perPerson){const n=Math.max(1,ad);shoot=p.base*n;rows.push([`${p.name} ${n}인`,shoot])}
