@@ -726,7 +726,7 @@ const PRODUCTS={
   growth:{name:"가족성장 프로젝트",c:"#db2777",base:150000,kidStep:20000,growth:1,frame:"8x10",orig:true},
   kids:{name:"베이비&키즈 프로필",c:"#7c3aed",base:150000,frame:"5x7",orig:true},
   profile:{name:"감탄 프로필",c:"#0891b2",base:200000,frame:null,orig:false},
-  perform:{name:"연주 프로필",c:"#0e7490",base:250000,extraRetouch:30000,frame:null,orig:false},
+  perform:{name:"연주 프로필",c:"#0e7490",base:250000,pp:1,extraRetouch:30000,frame:null,orig:false},
   audition:{name:"오디션 프로필",c:"#0e7490",base:200000,extraRetouch:30000,frame:null,orig:false},
   friend:{name:"우정 촬영",c:"#0d9488",base:100000,perHead:60000,frame:"5x7",orig:true},
   jangsu:{name:"부모님 장수 프로필",c:"#78716c",base:200000,frame:"11x14",nopick:1}, /* 장수는 원본 없음 */
@@ -760,7 +760,7 @@ function calcRows(b){
   else if(p.flat){shoot=p.base;rows.push([p.name+(K==="bigfam_orig"?" (7인 기준)":" (15인 이하)"),p.base]);if(b.pet){shoot+=p.petAdd;rows.push(["반려동물 추가",p.petAdd])}
     if(b.up11){shoot+=p.up11;rows.push([K==="bigfam_old"?"8x10 → 11x14(11알) 변경 (총 35만)":"원본형 11x14(11알) 변경 (총 80만)",p.up11])}}
   else if(p.perHead){const n=Math.max(1,+b.adults||1);shoot=p.base+n*p.perHead;rows.push(["촬영비",p.base],[`${n}인 × ${money(p.perHead)} (개인별 5x7 액자 · 전체 원본)`,n*p.perHead])}
-  else if(p.extraRetouch!==undefined){shoot=p.base;rows.push([p.name+" (보정 1장)",p.base]);const r=+b.retouch||0;if(r){shoot+=r*p.extraRetouch;rows.push([`추가 보정 ${r}장`,r*p.extraRetouch])}}
+  else if(p.extraRetouch!==undefined){const n=p.pp?Math.max(1,(+b.adults||1)+(+b.kids||0)):1;shoot=p.base*n;rows.push([p.name+(n>1?` ${n}인 (1인 보정 1장)`:" (보정 1장)"),shoot]); /* 연주 프로필 1인 25만 (2026-12-07) */const r=+b.retouch||0;if(r){shoot+=r*p.extraRetouch;rows.push([`추가 보정 ${r}장`,r*p.extraRetouch])}}
   else if(p.perPerson&&ID_TYPES.some(t=>(b.idq||{})[t.k])){ID_TYPES.forEach(t=>{const q=+(b.idq||{})[t.k]||0;if(q){shoot+=q*t.p;rows.push([t.add?(q>1?`${t.label} ${q}`:t.label):`${t.label} ${q}인`,q*t.p])}})}
   else if(p.perPerson){const n=Math.max(1,ad);shoot=p.base*n;rows.push([`${p.name} ${n}인`,shoot])}
   else if(p.weekendAdd!==undefined){shoot=p.base;rows.push([p.name,p.base]);if(b.weekend){shoot+=p.weekendAdd;rows.push(["주말·공휴일 추가",p.weekendAdd])}}
@@ -1301,6 +1301,7 @@ function calcBar(b){
   if(p.baseN)h+=num("adults",+b.adults||0,"성인")+num("kids",+b.kids||0,"아이");
   if(p.adultAdd!==undefined||p.growth||p.perPerson)h+=num("adults",+b.adults||(p.perPerson?1:2),p.perPerson?"인원":"성인");
   if(p.adultAdd!==undefined||p.growth)h+=num("kids",p.growth?Math.max(1,+b.kids||1):(+b.kids||0),"아이");
+  if(p.pp)h+=num("adults",+b.adults||1,"성인")+num("kids",+b.kids||0,"아이");
   if(p.perHead)h+=num("adults",+b.adults||1,"인원");if(p.extraRetouch!==undefined)h+=num("retouch",+b.retouch||0,"추가 보정");
   if(p.petAdd)h+=chk("pet","반려동물");if(p.up11)h+=chk("up11","11알");
   const fz=((b.items||[]).find(i=>i.kind==="액자")||{}).size||(p.frameTier?bigFrame(b):p.frame);const incl=b.rn?"원본":[p.frame?`${fz} 액자`:"",p.orig?"원본":""].filter(Boolean).join(" · ");
@@ -1854,7 +1855,7 @@ document.addEventListener("click",e=>{
   if(a==="shiptog"){SHIPOPEN.has(id)?SHIPOPEN.delete(id):SHIPOPEN.add(id);drawCard(b);return}
   if(a==="det"){DET.has(id)?DET.delete(id):DET.add(id);drawCard(b);return}
   if(a==="pkey"){save(id,{pkey:v,priceItems:null,priceOverride:null,booked_pkey:b.booked_pkey||b.pkey||v},`상품 → ${PRODUCTS[v].name}`);return}
-  if(a==="num"){const pp=PRODUCTS[b.pkey]||{};const min=v==="kids"&&pp.growth?1:v==="adults"?1:0;const cur=+b[v]||(v==="adults"?(pp.perPerson||pp.perHead?1:2):v==="kids"&&pp.growth?1:0);save(id,{[v]:Math.max(min,cur+(+t.dataset.d)),priceItems:null});return}
+  if(a==="num"){const pp=PRODUCTS[b.pkey]||{};const min=v==="kids"&&pp.growth?1:v==="adults"?1:0;const cur=+b[v]||(v==="adults"?(pp.perPerson||pp.perHead||pp.pp?1:2):v==="kids"&&pp.growth?1:0);save(id,{[v]:Math.max(min,cur+(+t.dataset.d)),priceItems:null});return}
   if(a==="recalc"){save(id,{priceItems:null,priceOverride:null},"금액 계산대로 다시");return}
   if(a==="toorig"){save(id,{pkey:"bigfam_orig",booked_pkey:b.booked_pkey||"bigfam",priceItems:null,needOrig:true},"대가족 → 원본형으로 변경");return}
   if(a==="pi-add"){save(id,{priceItems:[...clone(priceRows(b)),{label:"추가 항목",amt:0}]});return}
