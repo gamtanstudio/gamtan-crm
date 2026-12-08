@@ -998,10 +998,10 @@ function evHTML(b){const st=status(b),sc=chipC(b,st);const t=b.time?`<span class
   return `<button class="ev ${kindCls(b)}" data-a="open" data-id="${esc(b.id)}" title="${esc(b.name)} · ${esc(st.k)}${b.rn?" · 리뷰노트":""}${(CUST[ckey(b)]||{}).wnote?" · ⚠ "+esc(CUST[ckey(b)].wnote):""}">${t}<b${b.rn?' class="rnn"':""}>${esc(b.name)}</b>${atHTML(ckey(b))}<span class="evx">-${esc(calText(b))}</span>${b.rn?`<span class="sc rnc">리뷰노트</span>`:""}${b.ship==="택배"?`<span class="sc kc k-cend">택배</span>`:""}${st.k!=="예약확정"&&!((P(b)||{}).idlike&&st.k==="완료")?`<span class="sc ${sc}">${esc(st.k)}</span>`:""}</button>`}
 function drawCal(){
   buildCal();
-  const all=Object.values(B);const cnt={};all.forEach(b=>{if(retakePar(b))return;const k=fkey(b);cnt[k]=(cnt[k]||0)+1;if(gs1y(b))cnt.gs1y=(cnt.gs1y||0)+1});
+  const all=Object.values(B);const cnt={};all.forEach(b=>{if(retakePar(b)||monParAny(b))return;const k=fkey(b);cnt[k]=(cnt[k]||0)+1;if(gs1y(b))cnt.gs1y=(cnt.gs1y||0)+1});
   put("fchips",FILTERS.map(([k,l])=>`<button class="fchip${k==="상담"&&cnt[k]?" fcon":""}" data-a="filter" data-v="${esc(k)}" aria-pressed="${calFilter===k}">${l}<b>${cnt[k]||0}</b></button>`).join(""));
   // 칩을 누르면 캘린더 대신 그 상태 손님 목록 (진행판처럼)
-  if(calFilter){const g1=calFilter==="gs1y",list=all.filter(b=>!retakePar(b)&&(g1?gs1y(b):fkey(b)===calFilter)).sort(byDate);const l=(FILTERS.find(f=>f[0]===calFilter)||[0,calFilter])[1];
+  if(calFilter){const g1=calFilter==="gs1y",list=all.filter(b=>!retakePar(b)&&!monParAny(b)&&(g1?gs1y(b):fkey(b)===calFilter)).sort(byDate);const l=(FILTERS.find(f=>f[0]===calFilter)||[0,calFilter])[1];
     put("flist",`<div class="grp"><h3>${esc(l)}<span>${list.length}건 · <button class="mini" data-a="filter" data-v="${esc(calFilter)}">캘린더로</button></span></h3>${list.map(b=>g1?`<div class="rowa">${rowHTML(b)}<button class="ackb" data-a="ack" data-id="${esc(b.id)}" data-v="${esc(GS1Y)}" title="확인함 — 목록에서 빼기">확인</button></div>`:rowHTML(b)).join("")||`<div class="empty">없음</div>`}</div>`);
     $("flist").hidden=false;$("cal").hidden=true;$("agenda").hidden=true;$("cal").previousElementSibling&&0;return}
   $("flist").hidden=true;$("cal").hidden=false;$("agenda").hidden=false;
