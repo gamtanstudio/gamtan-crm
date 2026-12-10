@@ -781,8 +781,8 @@ function priceRows(b){
   if(Array.isArray(b.priceItems))return b.priceItems;
   if(b.rn&&!(+b.priceOverride)){const ex=(calcRows(b)||[]).filter(r=>r.ex);return [{label:"리뷰노트 체험 (촬영 무료)",amt:0},...ex]}
   const c=calcRows(b);
-  if(c&&b.priceOverride){return [{label:c[0].label,amt:+b.priceOverride}]}
-  if(c)return c;
+  if(c&&c.length&&b.priceOverride){return [{label:c[0].label,amt:+b.priceOverride}]}
+  if(c&&c.length)return c;
   const old=+b.priceOverride||+b.price||0;
   return old?[{label:(b.product||"촬영").replace(/#\d+/g,"").trim()||"촬영",amt:old}]:[];
 }
@@ -1895,7 +1895,7 @@ document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.f==
   const id=t.dataset.id,b=id&&B[id],f=t.dataset.f;if(!b||!f)return;let i=+t.dataset.i;
   if(f==="track"){const v=t.value.trim();if(v!==(b.track||""))save(id,{track:v},`송장번호 ${v}`);return}
   if(f==="memo"){const [v,cf]=mergeText(t._base,b.memo,t.value);t._base=v;if(v!==t.value)t.value=v;if(v!==(b.memo||""))save(id,{memo:v});if(cf)toast(`${b._by||"다른 사람"}${josa(b._by)} 먼저 고친 메모가 있어서 내 글을 이어 붙였어요`);return}
-  if(f==="pkey"){const v=t.value;if(v&&PRODUCTS[v])save(id,{pkey:v,priceItems:null,priceOverride:null,booked_pkey:b.booked_pkey||b.pkey||v},`상품 → ${PRODUCTS[v].name}`);return}
+  if(f==="pkey"){const v=t.value;if(v&&PRODUCTS[v])save(id,{pkey:v,priceItems:v==="etc"&&totalOf(b)?[{label:"기타",amt:totalOf(b)}]:null,priceOverride:null,booked_pkey:b.booked_pkey||b.pkey||v},`상품 → ${PRODUCTS[v].name}`);return}
   if(f==="m-total"){const v=digits(t.value),r=priceRows(b);if(v===totalOf(b))return;save(id,{priceItems:[{label:(r[0]&&r[0].label)||((PRODUCTS[b.pkey]||{}).name)||"촬영",amt:v}]},`금액 ${money(v)}원`);return}
   if(f==="m-amt"){if(t._sent===t.value)return;t._sent=t.value;const v=digits(t.value),l=clone(pays(b));if(i<0&&t._pid){const k=l.findIndex(x=>x.id===t._pid);if(k>=0)i=k}
     if(i<0){if(!v)return;const j=l.map((x,n)=>n).reverse().find(n=>l[n].kind===t.dataset.kind&&!(+l[n].amount)); /* 같은 칸에서 결제 수단을 먼저 골라 생긴 0원 줄이 있으면 그 줄에 금액을 넣음 (0원 줄 중복 방지) */
@@ -2124,7 +2124,7 @@ function toB(r,cust){
   ss.forEach(s=>{SNAPS[s.id]=s});
   const o={...ui,id:ui._bkey||r.id,_bid:r.id,_sid:sh?sh.id:null,kind:"shoot",name:(cust&&cust.name)||ui.name||"",customer_no:r.customer_no,
     date:sh?sh.date:"",time:sh&&sh.start_time?sh.start_time.slice(0,5):"",
-    pkey:r.product&&r.product!=="etc"?r.product:"",product:r.booked_product||"",cal:r.calendar_memo||(sh&&sh.memo?sh.memo.split("\n")[0]:"")||"",
+    pkey:r.product&&r.product!=="etc"?r.product:(r.booked_product==="기타"||ui.booked_pkey==="etc"?"etc":""),product:r.booked_product||"",cal:r.calendar_memo||(sh&&sh.memo?sh.memo.split("\n")[0]:"")||"",
     memo:r.shoot_memo||r.memo||"",growth:r.product==="growth",gs:r.gs_round?`${r.gs_round}-${r.gs_year}`:"",
     review:!!r.review,sns:!!r.sns,ship:r.ship_method||"",track:r.track_no||"",ack:r.ack||{},pet:!!r.pets,
     adults:r.adults??"",kids:r.kids??"",steps,items,payments,
