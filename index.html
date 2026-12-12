@@ -2235,6 +2235,8 @@ async function ensureCustomerRow(no,name){
 }
 function bookingRow(b){
   const snap=SNAP[b._bid]||{};const po={};
+  /* 금액 고정: 저장할 때 금액이 안 정해져 있으면 그때 가격으로 계산해 넣어 둠 — 나중에 가격표가 바뀌어도 이 예약은 그대로 (2026-12-12) */
+  if(!Array.isArray(b.priceItems)&&!(+b.priceOverride)&&!b.rn&&b.kind==="shoot"){const c=calcRows(b);if(c&&c.length&&c.reduce((t,r)=>t+(+r.amt||0),0)>0)b.priceItems=c.map(r=>({...r}))}
   ["priceItems","ex","idq","up11","retouch","needOrig"].forEach(k=>{if(b[k]!=null&&b[k]!==false)po[k]=b[k]});
   po.priceOverride=b.priceOverride??null;
   const ui={};for(const k of Object.keys(b))if(!BOOKED.has(k)&&k[0]!=="_"&&b[k]!==undefined)ui[k]=b[k];
