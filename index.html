@@ -995,8 +995,10 @@ function buildCal(){
   const cal=$("cal");cal.innerHTML=h;
 }
 const hm=s=>{const h=+s.slice(0,2),m=s.slice(3,5);return `${h>12?h-12:h}:${m||"00"}`};
+/* 캘린더 줄: 이름 뒤에 상품 짧은 이름 (예: 이지현-대가족 7인가족) — 증명·기타·방문은 안 붙임, 문구에 이미 있으면 안 붙임 (2026-12-12) */
+function calTagText(b){const t=calText(b)||"";if(b.kind!=="shoot")return t;const k=pk(b)||"";const tag=/^bigfam/.test(k)?"대가족":(["id","halfid","etc",""].includes(k)?"":(SHORT[k]||""));return tag&&!t.includes(tag)?tag+" "+t:t}
 function evHTML(b){const st=status(b),sc=chipC(b,st);const t=b.time?`<span class="t ${ampm(b.time)}">${hm(b.time)}</span>`:"";
-  return `<button class="ev ${kindCls(b)}" data-a="open" data-id="${esc(b.id)}" title="${esc(b.name)} · ${esc(st.k)}${b.rn?" · 리뷰노트":""}${(CUST[ckey(b)]||{}).wnote?" · ⚠ "+esc(CUST[ckey(b)].wnote):""}">${t}<b${b.rn?' class="rnn"':""}>${esc(b.name)}</b>${atHTML(ckey(b))}<span class="evx">-${esc(calText(b))}</span>${b.rn?`<span class="sc rnc">리뷰노트</span>`:""}${b.ship==="택배"?`<span class="sc kc k-cend">택배</span>`:""}${st.k!=="예약확정"&&!((P(b)||{}).idlike&&st.k==="완료")?`<span class="sc ${sc}">${esc(st.k)}</span>`:""}</button>`}
+  return `<button class="ev ${kindCls(b)}" data-a="open" data-id="${esc(b.id)}" title="${esc(b.name)} · ${esc(st.k)}${b.rn?" · 리뷰노트":""}${(CUST[ckey(b)]||{}).wnote?" · ⚠ "+esc(CUST[ckey(b)].wnote):""}">${t}<b${b.rn?' class="rnn"':""}>${esc(b.name)}</b>${atHTML(ckey(b))}<span class="evx">-${esc(calTagText(b))}</span>${b.rn?`<span class="sc rnc">리뷰노트</span>`:""}${b.ship==="택배"?`<span class="sc kc k-cend">택배</span>`:""}${st.k!=="예약확정"&&!((P(b)||{}).idlike&&st.k==="완료")?`<span class="sc ${sc}">${esc(st.k)}</span>`:""}</button>`}
 function drawCal(){
   buildCal();
   const all=Object.values(B);const cnt={};all.forEach(b=>{if(retakePar(b)||monParAny(b))return;const k=fkey(b);cnt[k]=(cnt[k]||0)+1;if(gs1y(b))cnt.gs1y=(cnt.gs1y||0)+1});
