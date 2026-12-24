@@ -167,6 +167,7 @@ html.lock,html.lock body{overflow:hidden}
 .day.sel{box-shadow:0 0 0 2px var(--acc) inset}
 .dn{font-weight:900;font-size:15px;line-height:1;margin-bottom:3px;display:flex;align-items:center;gap:4px;background:none;border:0;padding:0;text-align:left;color:inherit}
 .dn.su{color:var(--am)}.dn.sa{color:var(--pm)}
+.hol{font-style:normal;font-size:10.5px;font-weight:800;color:var(--am);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h3 .hol{font-size:12px}
 .day.today .dn span{background:var(--acc);color:#fff;border-radius:999px;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
 .dmbox{position:relative}
 .dmemo{display:block;width:100%;border:0;border-radius:5px;background:#e8e8e8;font-size:12px;text-align:center;padding:5px 7px;resize:none;min-height:44px;line-height:1.55;color:#111;font-weight:600;overflow:hidden}
@@ -990,6 +991,12 @@ const FILTERS=[["상담","상담"],["미입금","미입금"],["원본 발송 전
 const GS1Y="가성 미등록 1년 — 연락";
 const gs1y=b=>{if(status(b).k!=="미등록"||(b.ack||{})[GS1Y])return false;const g=gsBase(b);return !!g&&g<=addDays(TODAY,-365)};
 const fkey=b=>{const st=status(b);return st.rest?"rest":st.k.startsWith("보정본 확인")?"보정본 확인":st.k};
+/* 빨간 날(공휴일) — 2025~2027 우주항공청 월력요항 기준 (2026-12-24) */
+const HOLI=(()=>{const h={},a=(y,l)=>l.split(",").forEach(x=>{const[d,n]=x.split(":");h[y+"-"+d]=n});
+a(2025,"01-01:신정,01-27:임시공휴일,01-28:설날,01-29:설날,01-30:설날,03-01:삼일절,03-03:대체휴일,05-05:어린이날·부처님오신날,05-06:대체휴일,06-03:대통령선거,06-06:현충일,08-15:광복절,10-03:개천절,10-05:추석,10-06:추석,10-07:추석,10-08:대체휴일,10-09:한글날,12-25:크리스마스");
+a(2026,"01-01:신정,02-16:설날,02-17:설날,02-18:설날,03-01:삼일절,03-02:대체휴일,05-01:노동절,05-05:어린이날,05-24:부처님오신날,05-25:대체휴일,06-03:지방선거,06-06:현충일,07-17:제헌절,08-15:광복절,08-17:대체휴일,09-24:추석,09-25:추석,09-26:추석,10-03:개천절,10-05:대체휴일,10-09:한글날,12-25:크리스마스");
+a(2027,"01-01:신정,02-06:설날,02-07:설날,02-08:설날,02-09:대체휴일,03-01:삼일절,05-01:노동절,05-03:대체휴일,05-05:어린이날,05-13:부처님오신날,06-06:현충일,07-17:제헌절,07-19:대체휴일,08-15:광복절,08-16:대체휴일,09-14:추석,09-15:추석,09-16:추석,10-03:개천절,10-04:대체휴일,10-09:한글날,10-11:대체휴일,12-25:크리스마스,12-27:대체휴일");
+return h})();
 let calBuilt="";
 function buildCal(){
   const key=`${calY}-${calM}`;if(calBuilt===key)return;calBuilt=key;
@@ -1017,14 +1024,14 @@ function drawCal(){
   $("flist").hidden=true;$("cal").hidden=false;$("agenda").hidden=false;
   const by={};all.forEach(b=>{if(!b.date)return;(by[b.date]=by[b.date]||[]).push(b)});
   document.querySelectorAll("#cal .day").forEach(el=>{const ds=el.dataset.ds;const list=(by[ds]||[]).sort(byDate);const d=new Date(ds+"T00:00").getDay();const m=MEMO[ds]||"",mc=MCOL[(MEMOC[ds]||"k")]||"#111";
-    put(el.id,`<button class="dn${d===0?" su":d===6?" sa":""}" data-a="day" data-v="${ds}"><span>${+ds.slice(8)}</span></button>
+    put(el.id,`<button class="dn${d===0||HOLI[ds]?" su":d===6?" sa":""}" data-a="day" data-v="${ds}"><span>${+ds.slice(8)}</span>${HOLI[ds]?`<em class="hol">${HOLI[ds]}</em>`:""}</button>
       <div class="dmbox"><div class="mcols">${Object.entries(MCOL).map(([k,c])=>`<span data-mcol="${k}" data-ds="${ds}" style="background:${c}" title="${MCOLN[k]}"></span>`).join("")}</div><textarea class="dmemo${m?" has":""}" data-memo="${ds}" rows="2" placeholder="메모..." style="color:${mc}" aria-label="${md(ds)} 메모">${esc(m)}</textarea></div>${list.map(evHTML).join("")}`);
     el.classList.toggle("sel",ds===selDay)});
   const list=(by[selDay]||[]).sort(byDate);
   const am=MEMO[selDay]||"",amc=MCOL[MEMOC[selDay]]||MCOL.k,ed=AGEDIT===selDay;
   const amHTML=ed?`<div class="agm"><div class="mcols agcols">${Object.entries(MCOL).map(([k,c])=>`<span data-mcol="${k}" data-ds="${selDay}" style="background:${c}" title="${MCOLN[k]}"></span>`).join("")}</div><textarea class="agta" data-memo="${selDay}" rows="4" placeholder="이 날 메모" style="color:${amc}">${esc(am)}</textarea><div class="agbtn"><button type="button" class="ghost" onclick="AGEDIT=null;document.activeElement&&document.activeElement.blur();refresh()">닫기</button></div></div>`
     :`<div class="agm">${am?`<div class="agtx" style="color:${amc}">${esc(am)}</div>`:""}<div class="agbtn"><button type="button" class="ghost" onclick="AGEDIT=selDay;refresh();setTimeout(()=>{const t=document.querySelector('.agta');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},60)">${am?"메모 수정":"+ 메모"}</button></div></div>`;
-  put("agenda",`<div class="grp"><h3>${md(selDay)} ${dow(selDay)}${selDay===TODAY?" · 오늘":""}<span>${list.length}건</span></h3>${amHTML}${list.map(b=>rowHTML(b)).join("")||`<div class="empty">예약 없음</div>`}</div>`);
+  put("agenda",`<div class="grp"><h3>${md(selDay)} ${dow(selDay)}${HOLI[selDay]?` <em class="hol">${HOLI[selDay]}</em>`:""}${selDay===TODAY?" · 오늘":""}<span>${list.length}건</span></h3>${amHTML}${list.map(b=>rowHTML(b)).join("")||`<div class="empty">예약 없음</div>`}</div>`);
 }
 
 /* ===== 목록 ===== */
